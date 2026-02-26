@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>SANGUE E CANNONI 1700 - REBORN</title>
+    <style>
+        :root {
+            --blood-red: #8a0303;
+            --ocean-dark: #1a0505;
+            --wood-brown: #3d1f05;
+            --gold: #d4af37;
+        }
+
+        body {
+            background: var(--ocean-dark);
+            color: var(--gold);
+            font-family: 'Georgia', serif;
+            margin: 0;
+            overflow-x: hidden;
+            text-align: center;
+            background: linear-gradient(180deg, #1a0505 0%, #4a0000 50%, #1a0505 100%);
+            background-size: 400% 400%;
+            animation: bloodWaves 15s ease infinite;
+        }
+
+        @keyframes bloodWaves {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Effetti di danno */
+        .shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        .blood-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 0, 0, 0.4);
+            pointer-events: none;
+            opacity: 0; transition: opacity 0.3s; z-index: 1000;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-8px, 0, 0); }
+            40%, 60% { transform: translate3d(8px, 0, 0); }
+        }
+
+        h1 { font-size: 3rem; text-shadow: 3px 3px #000; color: var(--blood-red); margin: 20px; text-transform: uppercase; }
+
+        .game-container { display: flex; justify-content: center; gap: 40px; flex-wrap: wrap; padding: 20px; }
+        
+        .board-container { background: rgba(0,0,0,0.8); padding: 15px; border: 4px solid var(--wood-brown); box-shadow: 0 0 20px #000; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(10, 35px);
+            grid-template-rows: repeat(10, 35px);
+            gap: 2px;
+            background: #111;
+            border: 2px solid #444;
+        }
+
+        .cell {
+            width: 35px; height: 35px; border: 1px solid #222;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; position: relative; transition: background 0.2s;
+        }
+
+        .cell.ship { background: #555; border: 1px solid #888; box-shadow: inset 0 0 5px #000; }
+        .cell.hit { background: var(--blood-red) !important; animation: pop 0.3s; }
+        .cell.hit::after { content: '💣'; font-size: 18px; }
+        .cell.miss { background: #1a2a3a; }
+        .cell.miss::after { content: '💧'; opacity: 0.4; font-size: 14px; }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.4); }
+            100% { transform: scale(1); }
+        }
+
+        #setup-ui { 
+            margin: 50px auto; 
+            background: rgba(0,0,0,0.9); 
+            padding: 30px; 
+            max-width: 400px;
+            border: 3px double var(--blood-red);
+            box-shadow: 0 0 30px rgba(138, 3, 3, 0.5);
+        }
+
+        #game-over-ui {
+            display: none;
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            padding: 40px;
+            border: 5px solid var(--blood-red);
+            z-index: 2000;
+            text-align: center;
+        }
+
+        button { 
+            background: var(--blood-red); 
+            color: white; 
+            border: 2px solid var(--gold); 
+            padding: 12px 25px; 
+            cursor: pointer; 
+            font-size: 1.2rem;
+            font-family: 'Georgia', serif;
+            text-transform: uppercase;
+            margin-top: 15px;
+        }
+        button:hover { background: #ff0000; box-shadow: 0 0 15px var(--blood-red); }
+
+        input { background: #000; color: var(--gold); border: 1px solid var(--gold); padding: 8px; width: 60px; text-align: center; }
+        label { display: block; margin: 10px 0; font-weight: bold; }
+
+        #status-text { height: 40px; font-size: 1.5rem; color: #eee; margin-top: 20px; text-shadow: 1px 1px #000; }
+    </style>
+</head>
+<body id="body">
+
+    <div id="blood-overlay" class="blood-overlay"></div>
+
+    <h1>☠️ Battle of the Bloody Seas ☠️</h1>
+
+    <div id="setup-ui">
+        <h2 style="color:var(--blood-red)">CONFIGURA LA TUA FLOTTA</h2>
+        <label>Lunghezza delle Navi (1-5):</label>
+        <input type="number" id="shipSize" value="3" min="1" max="5"> 
+        <label>Numero di Navi (1-8):</label>
+        <input type="number" id="shipCount" value="4" min="1" max="8">
+        <br><br>
+        <button onclick="startGame()">ALZA LE ANCORE!</button>
+    </div>
+
+    <div class="game-container" id="game-area" style="display:none;">
+        <div class="board-container">
+            <h3 style="color:var(--gold)">IL TUO GALEONE</h3>
+            <div id="player-grid" class="grid"></div>
+        </div>
+        <div class="board-container">
+            <h3 style="color:var(--blood-red)">ACQUE NEMICHE</h3>
+            <div id="cpu-grid" class="grid"></div>
+        </div>
+    </div>
+
+    <div id="status-text"></div>
+
+    <div id="game-over-ui">
+        <h2 id="end-message" style="font-size: 2.5rem;"></h2>
+        <p>Il mare ha reclamato le sue anime...</p>
+        <button onclick="resetToMenu()">TORNA AL PORTO</button>
+    </div>
+
+    <script>
+        let shipSize, shipCount;
+        let playerBoard = [], cpuBoard = [];
+        let gameActive = false;
+
+        function createBoard() {
+            return Array(10).fill(null).map(() => Array(10).fill(0));
+        }
+
+        function startGame() {
+            shipSize = parseInt(document.getElementById('shipSize').value);
+            shipCount = parseInt(document.getElementById('shipCount').value);
+            
+            playerBoard = createBoard();
+            cpuBoard = createBoard();
+            
+            // Posizionamento navi
+            placeRandomShips(playerBoard);
+            placeRandomShips(cpuBoard);
+            
+            renderGrids();
+            
+            document.getElementById('setup-ui').style.display = 'none';
+            document.getElementById('game-area').style.display = 'flex';
+            document.getElementById('game-over-ui').style.display = 'none';
+            document.getElementById('status-text').innerText = "Cerca il nemico nella nebbia di sangue!";
+            gameActive = true;
+        }
+
+        function placeRandomShips(board) {
+            for (let i = 0; i < shipCount; i++) {
+                let placed = false;
+                let attempts = 0;
+                while (!placed && attempts < 100) {
+                    let r = Math.floor(Math.random() * 10);
+                    let c = Math.floor(Math.random() * (11 - shipSize));
+                    let canPlace = true;
+                    for (let j = 0; j < shipSize; j++) {
+                        if (board[r][c + j] === 1) canPlace = false;
+                    }
+                    if (canPlace) {
+                        for (let j = 0; j < shipSize; j++) board[r][c + j] = 1;
+                        placed = true;
+                    }
+                    attempts++;
+                }
+            }
+        }
+
+        function renderGrids() {
+            const pGrid = document.getElementById('player-grid');
+            const cGrid = document.getElementById('cpu-grid');
+            pGrid.innerHTML = ''; cGrid.innerHTML = '';
+
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 10; c++) {
+                    const pCell = document.createElement('div');
+                    pCell.className = 'cell' + (playerBoard[r][c] === 1 ? ' ship' : '');
+                    pCell.id = `p-${r}-${c}`;
+                    pGrid.appendChild(pCell);
+
+                    const cCell = document.createElement('div');
+                    cCell.className = 'cell';
+                    cCell.onclick = () => playerShoot(r, c);
+                    cCell.id = `c-${r}-${c}`;
+                    cGrid.appendChild(cCell);
+                }
+            }
+        }
+
+        function playerShoot(r, c) {
+            if (!gameActive || cpuBoard[r][c] > 1) return;
+
+            const cell = document.getElementById(`c-${r}-${c}`);
+            if (cpuBoard[r][c] === 1) {
+                cpuBoard[r][c] = 2; // Hit
+                cell.classList.add('hit');
+                checkWin();
+            } else {
+                cpuBoard[r][c] = 3; // Miss
+                cell.classList.add('miss');
+            }
+
+            if (gameActive) {
+                gameActive = false; // Blocca input durante turno CPU
+                setTimeout(cpuShoot, 500);
+            }
+        }
+
+        function cpuShoot() {
+            let r, c;
+            do {
+                r = Math.floor(Math.random() * 10);
+                c = Math.floor(Math.random() * 10);
+            } while (playerBoard[r][c] > 1);
+
+            const cell = document.getElementById(`p-${r}-${c}`);
+            if (playerBoard[r][c] === 1) {
+                playerBoard[r][c] = 2;
+                cell.classList.add('hit');
+                triggerBloodEffect();
+            } else {
+                playerBoard[r][c] = 3;
+                cell.classList.add('miss');
+            }
+            
+            if (!checkWin()) {
+                gameActive = true;
+            }
+        }
+
+        function triggerBloodEffect() {
+            const body = document.getElementById('body');
+            const overlay = document.getElementById('blood-overlay');
+            body.classList.add('shake');
+            overlay.style.opacity = '1';
+            setTimeout(() => {
+                body.classList.remove('shake');
+                overlay.style.opacity = '0';
+            }, 500);
+        }
+
+        function checkWin() {
+            const cpuLeft = cpuBoard.flat().filter(x => x === 1).length;
+            const playerLeft = playerBoard.flat().filter(x => x === 1).length;
+
+            if (cpuLeft === 0) {
+                endGame("VITTORIA SANGUINOSA!");
+                return true;
+            } else if (playerLeft === 0) {
+                endGame("MORTE NEGLI ABISSI...");
+                return true;
+            }
+            return false;
+        }
+
+        function endGame(msg) {
+            gameActive = false;
+            document.getElementById('status-text').innerText = "";
+            document.getElementById('end-message').innerText = msg;
+            document.getElementById('game-over-ui').style.display = 'block';
+        }
+
+        function resetToMenu() {
+            document.getElementById('game-area').style.display = 'none';
+            document.getElementById('game-over-ui').style.display = 'none';
+            document.getElementById('setup-ui').style.display = 'block';
+            document.getElementById('status-text').innerText = "";
+        }
+    </script>
+</body>
+</html>
